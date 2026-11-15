@@ -1,35 +1,54 @@
-Build a real-time fantasy underwater scene that runs in the browser. It only needs to look beautiful and let me fly a free camera through it.
+The request was one line, pointed at Abyssal Garden: "Create a horror version of this type of repo".
+What follows is the brief that line was expanded into, in the format of the garden's own prompt.
+
+Build a real-time underwater horror scene that runs in the browser: the Abyssal Garden, long after it died. It has to frighten, and let me swim a free camera through it.
 
 PRIORITIES (in this order when they conflict)
-1. Visual quality
-2. Stable frame pacing at the target spec
-3. Small bundle size
+1. Dread: darkness, scale, and the feeling of being watched
+2. Visual quality
+3. Stable frame pacing at the target spec
+4. Small bundle size
 
 CONSTRAINTS
 - No Three.js/Babylon.js or other engines.
 - WebGPU rendered.
-- Everything procedural: no texture/model files. Deliverable is a single self-contained index.html. Report minified size.
+- Everything procedural: no texture/model/sound files. Deliverable is a single self-contained index.html. Report minified size.
 - Zero per-frame JS allocations (no GC stutter). Preallocate all buffers.
+- Keep the garden's world layout, so the two can be compared place by place.
 
 TARGET
-- Windows 11 25H2, Chrome 157, RTX 5070 Ti, Ryzen 7800X3D, 180 Hz monitor
-- 2560×1440 at full resolution. GPU frame time ≤ 11 ms average, no frame > 16.7 ms during a scripted 60 s fly-through.
+- Same as the garden: 2560×1440, GPU frame time ≤ 11 ms average on an RTX 5070 Ti, with the garden's dynamic resolution as the fallback everywhere else.
 
 SCENE
-- Dense, towering kelp columns with sparkling green/gold specks, swaying
-- Strong depth fog/absorption: cyan near the surface → deep blue in the distance
-- God rays, animated caustics, wavy surface visible from below
-- Rock canyons, arches and overhangs; floating boulders
-- Iridescent purple/pink foliage, magenta ground cover, barrel sponges, coral
-- Animated life: manta rays, fish schools, rising bubbles, drifting particles
-- Set pieces: a sunken ship hull, a stone whale-fluke sculpture
-- World: bounded, but the boundaries can't be visible from the starting area
+- Night. The sun is a weak moon: cold shafts, a dark surface seen from below, water that goes black within 50 m
+- One light that matters: a dive lamp in the diver's hand. A soft cone with a hot core, a visible beam in the murk, marine snow blazing in it. It lags the view a little, and it flickers
+- The kelp is rotting: black blades, bleached ones, hair hanging from the overhangs
+- Barrel sponges became pods lit from inside; coral became bone; the magenta carpets became blood moss that glows
+- The purple grotto became a red hollow: red water, an obelisk of black glass with glowing marks, a ring of figures bowed to it
+- Set pieces: the wreck, a colossal stone hand reaching out of the seabed, a whale fall whose ribs make a tunnel
+- Eyes: pairs of them in the kelp and the rock. They blink. They are gone when the lamp finds them or the diver comes close
+- The Drowned: pale stone figures with holes for a face. See RULES
+- A leviathan, 60 m long, that swims a figure of eight over the world and dives through the main canyon once a minute
+- Pale fish that flash in the lamp, black shades where the mantas were, rising bubbles
+
+RULES
+- The Drowned stand still while they are on screen and the lamp is lit
+- Off screen, they walk toward the diver. Close, they raise their arms. Under a diver who swims up, they rise
+- When the lamp flickers out they move even while watched, and faster
+- Fear (how near the nearest one is) drives the heartbeat, the breath, the vignette, the film grain and how often the lamp fails
+- What they reach, they take: the picture drains to red, then black, and the diver wakes where the dive began
+- F switches the lamp off. The eyes and the glows show better without it. So do they
+
+SOUND
+- Synthesized live: rumble, a drone of notes a semitone and a tritone apart, breath through a regulator, a heartbeat in time with the picture, whispers at one ear, the wreck groaning, the leviathan calling, a music box running down
 
 CONTROLS
-WASD move, mouse look (pointer lock), Q/E up/down, Shift to accelerate
+WASD move, mouse look (pointer lock), Q/E up/down, Shift to accelerate, F lamp
 
 VERIFICATION
-- Visual critic: a separate subagent that sees ONLY the your renders, never your code or reasoning. Give it 6 fixed camera poses, rendered at 2560×1440 in GPU-accelerated Chrome, plus a short recording of the fly-through to catch shimmer, aliasing, popping and banding. It returns prioritized, concrete defects. Iterate until it reports nothing above "minor".
-- Performance: GPU timestamp queries plus a frame-time log from the scripted fly-through. Report average, 99th percentile and max.
+- Visual: render the six viewpoints and every set piece, creature and effect in headless Chrome (WebGPU) and look at each one; iterate on what looks wrong.
+- Behaviour: scripted tests of the rules above (watched, unwatched, flicker, taken, respawn) against the real code.
+- Sound: render a minute of the real audio graph offline; check levels and that nothing clips or errors.
+- Performance: GPU timestamp queries plus a frame-time log from the scripted 60 s fly-through, on the target machine.
 
-DONE WHEN: both verification gates pass. Deliver index.html, the bundle size, the perf report and the critic's final review.
+DONE WHEN: the first three gates pass and the fourth has been run on real hardware. Deliver index.html, the bundle size, and say plainly which gates were run.

@@ -10,9 +10,9 @@ const MESAS = [
   [6, -88, 6, -88, 10, -34, 0, 0],       // mound in the kelp basin
   [0, -106, 0, -106, 8, 3, 2, 2],        // pillar reaching the surface
   [44, 6, 47, -8, 7, -17, 3, 1],         // ship supports
-  [33, 29, 37, 12, 9, -19, -6.5, 0],     // sloped sunlit wall beside the wreck
+  [33, 29, 37, 12, 9, -19, -6.5, 0],     // sloped wall beside the wreck
   [74, 14, 74, 14, 8, -15, 3, 1],
-  [-84, -34, -80, -12, 10, -7, 6, 2], [-78, -6, -83, 12, 12, -13, 5, 2], [-82, 18, -79, 32, 9, -8, 6, 2],   // sponge canyon west wall
+  [-84, -34, -80, -12, 10, -7, 6, 2], [-78, -6, -83, 12, 12, -13, 5, 2], [-82, 18, -79, 32, 9, -8, 6, 2],   // pod canyon west wall
   [-17, 62, -19, 78, 10, -6, 9, 3], [-21, 84, -18, 100, 11, -9, 8, 3],     // grotto overhang cliff
   [22, 67, 24, 80, 7, -11, 6, 2],        // grotto coral rock
   [-16, 122, 34, 122, 9, -27, 3, 2],     // grotto far wall
@@ -33,8 +33,12 @@ const CLEARS = [
   [0, -45, 0, 35, 22, 10], [0, -86, 0, -86, 46, 12], [42, 24, 74, 6, 22, 10], [72, -26, 72, -26, 26, 10],
   [-60, -36, -60, 36, 13, 8], [-60, 42, -18, 46, 12, 8], [4, 58, 8, 100, 24, 10], [-34, -74, -56, -46, 11, 8],
 ];
+// the red hollow (the garden's purple grotto): centre of the zone, where the obelisk stands
 const PURPLE = [6, 84];
 const zoneP = (x, z) => sstep(44, 26, hypot(x - PURPLE[0], z - PURPLE[1]));
+// meshes drawn as plain instance lists (the rest are sorted into culling cells): boulders, set pieces
+const SOLIDM = [0, 1, 2, 3, 10, 11, 26, 30];
+const RIBS = [8.5, -74, 2.2]; // whale fall, in the clearing in front of viewpoint 5: x, z, yaw
 const MAGENTA = [[14, 6, 13], [-4, 20, 9], [6, 84, 30], [-58, 8, 10], [50, 30, 12], [8, -70, 10], [-12, -98, 9], [-36, 44, 9], [-46, -60, 9], [24, 42, 8], [-56, 26, 9], [-44, 38, 8], [-10, 44, 8], [12, 24, 8], [-50, -45, 8]];
 const magAt = (x, z) => {
   let m = sstep(0.54, 0.66, fbm(x * 0.03, 7, z * 0.03, 3)) * 0.9;
@@ -93,6 +97,9 @@ function makeWorld(D, T, flyPts, POSES) {
   let nth = 0;
   const leaf = (L, x, y, z, len, yaw, tilt, wid, hA, type, s1, s2, bend) => { if (type === 1 || !(nth++ % THIN)) L[cellOf(x, z)].push(x, y, z, len, yaw, tilt, type === 1 ? wid : wid * (1 + LV / 2), hA, type, s1, s2, bend); };
   const glint = (...a) => { nth++ % THIN || glints.push(...a); };
+  // a pair of eyes. Their random numbers are hashed from the position, not drawn from the generator's streams, so
+  // the world keeps the garden's layout
+  const eyes = (x, y, z, h) => { glints.push(x, y, z, h, ihash(x * 97 | 0, y * 89 | 0, z * 83 | 0), ihash(z * 71 | 0, x * 61 | 0, y * 53 | 0), 0.04 + 0.025 * ihash(y * 31 | 0, z * 29 | 0, x * 23 | 0), 1); };
   const solids = []; // per mesh id: arrays of 12 floats
   const props = Array.from({ length: 6 }, () => Array.from({ length: nCells }, () => []));
   const solid = (mesh, x, y, z, sc, q, mat, seed, ts = 1, bob = 0) => { (mesh > 3 && mesh < 10 ? props[mesh - 4][cellOf(x, z)] : (solids[mesh] ||= [])).push(x, y, z, sc, q[0], q[1], q[2], q[3], mat, seed, ts, bob); };
@@ -146,6 +153,12 @@ function makeWorld(D, T, flyPts, POSES) {
       leaf(big, p[0], y + h, p[1], L, rnd() * TAU, tilt, L * (kind === 1 ? rr(0.09, 0.13) : rr(0.15, 0.21)) + 0.03, h, type, rnd(), rnd(), rr(0.38, 0.95));
     }
     for (let i = floor(H * (kind === 1 ? 16 : 13)); i > 0; i--) { const h = rnd() * H, a = rnd() * TAU, r = rr(0.15, 0.8) * (1 - 0.5 * h / H), ln = lm * h * h / H; glint(x + cos(a) * r + cos(la) * ln, y + h, z + sin(a) * r + sin(la) * ln, h, rnd(), kind === 1 ? rnd() : rnd() * 0.6, rr(0.018, 0.05), 0); }
+    // something watching from between the stems
+    for (let i = 0; i < 3; i++) {
+      const e = ihash(x * 13 | 0, i, z * 17 | 0); if (e > 0.34) continue;
+      const a = e * 80, h = 0.8 + ihash(z * 11 | 0, i, x * 7 | 0) * min(H - 1, 14), r = 0.9 + e * 2;
+      eyes(x + cos(a) * r + cos(la) * lm * h * h / H, y + h, z + sin(a) * r + sin(la) * lm * h * h / H, h);
+    }
     // light absorption footprint for the skylight bake
     const hx = round((x - OX) / VS / 2), hz = round((z - OZ) / VS / 2);
     for (let hy = floor((y - OY) / VS / 2); hy <= floor((y + H - OY) / VS / 2); hy++) {
@@ -211,9 +224,10 @@ function makeWorld(D, T, flyPts, POSES) {
     } else if (ny > -0.2 && ny < 0.8 && u < 0.07) { // wall tufts
       const yaw = atan2(T.wn[k + 2], T.wn[k]), n = 5 + rnd() * 7 | 0;
       for (let j = 0; j < n; j++) leaf(big, x, y, z, rr(0.5, 1.4), yaw + rr(-0.9, 0.9), rr(0.3, 1.1), rr(0.06, 0.12), 0.5, zp > 0.4 && rnd() < 0.6 ? 3 : 0, rnd(), rnd(), rr(0.2, 0.6));
+      if (ihash(k, 5, 9) < 0.3) eyes(x + T.wn[k] * 0.5, y + 0.3, z + T.wn[k + 2] * 0.5, 0);
     }
   }
-  // --- ground cover: dense carpets of small tufts in the magenta patches
+  // --- blood moss: dense carpets of small tufts (MAGENTA: the patches where the garden's magenta cover grew)
   rseed(4);
   for (const p of MAGENTA) for (let i = p[2] * p[2] * PI * 45; i > 0; i--) {
     const a = rnd() * TAU, r = sqrt(rnd()) * p[2], x = p[0] + cos(a) * r, z = p[1] + sin(a) * r;
@@ -236,7 +250,7 @@ function makeWorld(D, T, flyPts, POSES) {
     else if (u < m * 0.9 + 0.5 * max(zp, hot(x, z)) * sstep(0.42, 0.6, fbm(x * 0.09, 9, z * 0.09, 2))) for (let j = 0; j < 3; j++) leaf(small, x + rr(-0.1, 0.1), y - 0.05, z + rr(-0.1, 0.1), rr(0.25, 0.7), rnd() * TAU, rr(0.1, 0.8), rr(0.05, 0.1), 0, 7, rnd(), rnd(), rr(0.3, 0.8));
   }
 
-  // --- sponges and coral (clustered on rock)
+  // --- pods and bone coral (clustered on rock; the garden's sponges and coral)
   const spots = [];
   const ZS = [[-58, 8, 30, 1], [0, 0, 30, 0.7], [6, 84, 36, 0.9], [4, -88, 22, 0.6], [44, 20, 24, 0.5]];
   const zw = (x, z) => { let h = 0.45; for (const p of ZS) h = max(h, p[3] * sstep(p[2], p[2] * 0.4, hypot(x - p[0], z - p[1]))); return h; };
@@ -256,7 +270,7 @@ function makeWorld(D, T, flyPts, POSES) {
     if (!coral && rnd() < 0.3) spots.push([x + n0[0], y + n0[1] + 0.5, z + n0[2]]);
   }
 
-  // dense sponge / coral gardens: x, z, radius, count
+  // dense fields of pods and bone coral: x, z, radius, count
   rseed(7);
   for (const g of [[-68, -6, 9, 260], [-66, 6, 7, 160], [16, 72, 7, 200], [-6, 74, 6, 120], [-13, -2, 6, 80], [8, -88, 8, 160], [44, 12, 7, 120], [-62, 22, 6, 140], [-47, 40, 6, 140], [-30, 47, 6, 120], [-12, 48, 5, 100], [14, 28, 6, 140], [28, 45, 6, 120], [-36, -76, 6, 130], [-49, -58, 6, 130], [-58, -38, 6, 120]]) {
     let made = 0;
@@ -304,9 +318,38 @@ function makeWorld(D, T, flyPts, POSES) {
   }
   // --- set pieces
   const gy = (x, z) => { const f = floorsAt(x, z); return f.length ? f[f.length - 2] : -45; };
-  solid(10, -5, gy(-5, -4) - 0.6, -4, 1, qMul(qAxis(0, 1, 0, 1.2), qMul(qAxis(0, 0, 1, 0.16), qAxis(1, 0, 0, -0.3))), 2, 0.3, 1, 0);          // whale fluke
-  solid(11, 59.5, -23, 6, 1, qMul(qAxis(0, 1, 0, -PI / 2), qMul(qAxis(0, 0, 1, -0.1), qAxis(1, 0, 0, 0.32))), 3, 0.5, 1, 0); // ship hull
-  // barrel sponges in front of viewpoint 4, small sponges around the fluke base
+  solid(10, -5, gy(-5, -4) - 0.6, -4, 1, qMul(qAxis(0, 1, 0, 0.75), qMul(qAxis(0, 0, 1, 0.1), qAxis(1, 0, 0, -0.16))), 2, 0.3, 1, 0);       // the hand
+  solid(11, 59.5, -23, 6, 1, qMul(qAxis(0, 1, 0, -PI / 2), qMul(qAxis(0, 0, 1, -0.1), qAxis(1, 0, 0, 0.32))), 3, 0.5, 1, 0); // the wreck
+  solid(26, RIBS[0], gy(RIBS[0], RIBS[1]) - 0.35, RIBS[1], 1, qMul(qAxis(0, 1, 0, RIBS[2]), qAxis(1, 0, 0, 0.07)), 6, 0.7, 1, 0);          // whale fall
+  solid(30, PURPLE[0], gy(PURPLE[0], PURPLE[1]) - 0.2, PURPLE[1], 1, qMul(qAxis(0, 1, 0, 0.5), qAxis(1, 0, 0.4, 0.07)), 7, 0.4, 1, 0);     // the obelisk
+  // eyes in the wreck's hold, under the whale fall and down the tunnel behind the hollow
+  for (const e of [[57, -26.5, 4], [61, -25, 7.5], [59, -27.5, 9], [63.5, -24, 5], [55, -25.5, 8], [58.5, -22, 2.5], [60, -28, 5.5],
+    [9, -35.5, 114], [8, -36.5, 120], [10.5, -35, 126], [8.5, -34.5, 131], [9.5, -36, 117], [7.5, -35, 123]]) eyes(e[0], e[1], e[2], 0);
+
+  // --- the Drowned: x, y, z (feet), yaw, how near the diver comes before it wakes
+  const drowned = [];
+  const stand = (x, z, yaw, wake = 34) => { const f = floorsAt(x, z); if (f.length && f[f.length - 1] > 3) drowned.push(x, f[f.length - 2] - 0.07, z, yaw, wake); };
+  const facing = (x, z, tx, tz) => atan2(tx - x, tz - z);
+  // a ring of them around the obelisk, heads bowed to it; they let the diver come close
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2, x = PURPLE[0] + cos(a) * 7.5, z = PURPLE[1] + sin(a) * 7.5; stand(x, z, facing(x, z, PURPLE[0], PURPLE[1]), 13); }
+  // waiting at the viewpoints: by the hand (a statue until the diver comes up to it), in the kelp behind it, by the
+  // wreck, among the pods, in the whale
+  for (const d of [[0, 14, 1.5, 11], [0, 27, -8], [1, 15, -5], [1, 21, 6], [3, 13, 3], [3, 22, -4], [4, 12, 6]]) { const p = rel(d[0], d[1], d[2]), c = POSES[d[0]]; stand(p[0], p[1], facing(p[0], p[1], c[0], c[2]), d[3] || 26); }
+  stand(RIBS[0], RIBS[1], RIBS[2] + PI / 2, 22);
+  // and scattered over the rest of the seabed, well apart, none near enough to the start to be awake when the dive begins
+  rseed(15);
+  for (let i = 0; i < 4000 && drowned.length < 31 * 5; i++) {
+    const a = rnd() * TAU, r = sqrt(rnd()) * 135, x = cos(a) * r, z = sin(a) * r;
+    if (hypot(x - POSES[0][0], z - POSES[0][2]) < 40 || grad(x, gy(x, z), z)[1] < 0.85) continue;
+    let ok = 1; for (let j = 0; j < drowned.length; j += 5) if (hypot(x - drowned[j], z - drowned[j + 2]) < 16) ok = 0;
+    if (ok) stand(x, z, rnd() * TAU);
+  }
+  // seabed height for them to walk on: the lowest floor, 256 x 256 over the world
+  const hm = new Float32Array(65536);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) hm[i + 256 * j] = gy(i * 384 / 255 - 192, j * 384 / 255 - 192);
+  // the leviathan's figure of eight: centre, width | phase, turn rate, length, depth of the dive (see W_LEV)
+  const lev = new Float32Array([0, -5, -5, 44, 1.2, 0.043, 62, 19.5]);
+  // big pods in front of viewpoint 4, small ones around the base of the hand
   rseed(12);
   for (const b of [[7, 3.2, 1.3, 4], [8.4, 4.6, 1.0, 6], [9.6, 2.6, 1.5, 4], [11, 5, 1.1, 5], [8, -3.6, 1.2, 4], [12.5, 2, 1.2, 6], [9, 3.9, 0.8, 4]]) { const p = rel(3, b[0], b[1]), c = POSES[3]; let ux = (c[0] - p[0]) * 0.07, uz = (c[2] - p[1]) * 0.07; const l = hypot(ux, 1, uz); solid(b[3], p[0], gy(p[0], p[1]) - 0.1, p[1], b[2], qFromY(ux / l, 1 / l, uz / l), 4, rnd(), 1, 0); }
   for (let i = 0; i < 9; i++) { const a = rnd() * TAU; const x = -5 + cos(a) * rr(1.2, 2.6), z = -4 + sin(a) * rr(1.5, 4); solid(6, x, gy(x, z) + 0.05, z, rr(0.4, 0.9), qAxis(0, 1, 0, rnd() * 6), 4, rnd(), 1, 0); }
@@ -356,14 +399,14 @@ function makeWorld(D, T, flyPts, POSES) {
     const t = Lp; Lp = Ln; Ln = t;
   }
 
-  // --- ground map: r magenta cover, b purple zone, a sand
+  // --- ground map: r blood moss, b the red hollow, a silt
   const gm = new Uint8Array(512 * 512 * 4);
   for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
     const x = (i + 0.5) / 512 * 384 - 192, z = (j + 0.5) / 512 * 384 - 192, o = (i + 512 * j) * 4;
     gm[o] = magAt(x, z) * 255; gm[o + 2] = zoneP(x, z) * 255; gm[o + 3] = sstep(0.42, 0.6, fbm(x * 0.04, 3, z * 0.04, 3)) * 255;
   }
 
-  // --- fish schools + mantas
+  // --- fish schools + shades
   const fish = [];
   rseed(14);
   const SCH = [[-2, -36, -10, 15, 520, 0.3, 1, 0.945], [8, -30, -70, 22, 420, 0.32, -1], [48, -30, 14, 18, 360, 0.3, 1], [-58, -30, -8, 11, 420, 0.28, -1, 0.3], [8, -36, 84, 16, 320, 0.28, 1],
@@ -373,11 +416,12 @@ function makeWorld(D, T, flyPts, POSES) {
   for (const m of [[1, -28, 3.5, 14, 3.012, 0.085, 3.6, 0.1], [49, -31, 24.5, 5, 0.029, -0.08, 3.7, 0.4], [0, -14, -80, 34, 0.3, 0.06, 5.2, 0.7], [-50, -18, 20, 26, 5, -0.075, 3.8, 0.55], [10, -16, 86, 26, 2.2, 0.07, 4.4, 0.85], [20, -11, -20, 46, 4.2, -0.045, 5.6, 0.25]]) mantas.push(...m);
 
   // --- drifting particles
-  const snow = new Float32Array(9000 * 4);
+  const snow = new Float32Array(14000 * 4);
   for (let i = 0; i < snow.length; i++) snow[i] = rnd();
 
+  // instance lists: [mesh, first instance, count]
   const sol = { data: [], ranges: [] }; let si = 0;
-  for (let m = 0; m < 12; m++) { const a = solids[m] || []; sol.ranges.push([si, a.length / 12]); si += a.length / 12; for (let i = 0; i < a.length; i++) sol.data.push(a[i]); }
+  for (const m of SOLIDM) { const a = solids[m] || []; sol.ranges.push([m, si, a.length / 12]); si += a.length / 12; for (let i = 0; i < a.length; i++) sol.data.push(a[i]); }
   const packC = (L) => {
     let n = 0; const start = new Uint32Array(nCells + 1);
     for (let c = 0; c < nCells; c++) { start[c] = n; n += L[c].length / 12; }
@@ -387,7 +431,7 @@ function makeWorld(D, T, flyPts, POSES) {
     for (let c = 0; c < nCells; c++) { const a = L[c]; for (let i = 0; i < a.length; i += 12) { for (let j = 0; j < 12; j++) data[k++] = a[i + j]; lo[c] = min(lo[c], a[i + 1] - 3); hi[c] = max(hi[c], a[i + 1] + 3); } }
     return { data, n, start, lo, hi };
   };
-  return { gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), snow };
+  return { gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), snow, drowned: new Float32Array(drowned), hm, lev };
 }
 const fract = (x) => x - floor(x);
 
@@ -438,37 +482,119 @@ function meshTubes() {
   }
   return m;
 }
-// stone whale fluke: SDF of tapered capsules -> surface nets
-function meshFluke() {
-  const C = [];
-  const chain = (pts, zs) => { for (let i = 0; i < pts.length - 1; i++) C.push([...pts[i], ...pts[i + 1], zs]); };
-  chain([[0, -1.6, 3.7, 1.2], [0, 1.8, 2.35, 0.98], [0, 4.6, 1.0, 0.76], [0, 6.9, 0.1, 0.6]], 0.8);
-  chain([[0, 6.6, 0.1, 0.72], [1.9, 7.9, 0, 0.98], [3.9, 8.8, -0.1, 0.9], [5.7, 9.8, -0.25, 0.64], [7.0, 11.2, -0.4, 0.38], [7.7, 12.8, -0.55, 0.2], [7.9, 14.1, -0.65, 0.1]], 0.18);
-  chain([[0, 6.6, 0.1, 0.72], [-1.7, 8.3, 0.05, 0.96], [-3.3, 9.7, -0.05, 0.88], [-4.7, 11.2, -0.2, 0.64], [-5.6, 12.9, -0.4, 0.38], [-6.0, 14.6, -0.5, 0.2], [-5.9, 15.9, -0.6, 0.1]], 0.18);
-  const sdf = (x, y, z) => {
-    let d = 1e9;
-    for (const c of C) {
-      const zs = c[8], pz = z / zs, az = c[2] / zs, bz = c[6] / zs;
-      const bax = c[4] - c[0], bay = c[5] - c[1], baz = bz - az, pax = x - c[0], pay = y - c[1], paz = pz - az;
-      const h = clamp((pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz), 0, 1);
-      const e = (hypot(pax - bax * h, pay - bay * h, paz - baz * h) - mix(c[3], c[7], h)) * zs;
-      const k = 0.45, hh = max(k - abs(d - e), 0) / k;
-      d = min(d, e) - hh * hh * k * 0.25;
-    }
-    return d;
-  };
-  const vs = 0.09, ox = -7.6, oy = -2.6, oz = -2.2, nx = 186, ny = 216, nz = 76, D = new Float32Array(nx * ny * nz);
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) D[x + nx * (y + ny * z)] = -sdf(ox + x * vs, oy + y * vs, oz + z * vs);
+// ---------------------------------------------------------------- sculpted meshes (signed distance field -> surface nets)
+// Smooth union of tapered capsules. Each: ax, ay, az, ra, bx, by, bz, rb, zs (z squash, < 1 flattens it).
+const capsules = (C, k) => (x, y, z) => {
+  let d = 1e9;
+  for (const c of C) {
+    const zs = c[8], pz = z / zs, az = c[2] / zs, bax = c[4] - c[0], bay = c[5] - c[1], baz = c[6] / zs - az, pax = x - c[0], pay = y - c[1], paz = pz - az;
+    const h = clamp((pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz), 0, 1);
+    const ex = pax - bax * h, ey = pay - bay * h, ez = paz - baz * h, e = (sqrt(ex * ex + ey * ey + ez * ez) - mix(c[3], c[7], h)) * zs;
+    const hh = max(k - abs(d - e), 0) / k;
+    d = min(d, e) - hh * hh * k * 0.25;
+  }
+  return d;
+};
+// a chain of capsules through pts = [x, y, z, radius]
+const chain = (C, pts, zs = 1) => { for (let i = 0; i < pts.length - 1; i++) C.push([...pts[i], ...pts[i + 1], zs]); };
+// Mesh of the surface sdf = 0 inside the box lo..hi, sampled every vs metres. aux = how open the surface is (hollows
+// come out dark), measured ao metres out.
+function meshSDF(sdf, lo, hi, vs, ao) {
+  const nx = Math.ceil((hi[0] - lo[0]) / vs) + 1, ny = Math.ceil((hi[1] - lo[1]) / vs) + 1, nz = Math.ceil((hi[2] - lo[2]) / vs) + 1, D = new Float32Array(nx * ny * nz);
+  for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) D[i++] = -sdf(lo[0] + x * vs, lo[1] + y * vs, lo[2] + z * vs);
   const sn = surfaceNets(D, nx, ny, nz), smp = sampler3(D, nx, ny, nz);
   const vb = new ArrayBuffer(sn.nv * 16), f = new Float32Array(vb), s = new Int8Array(vb);
   for (let k = 0; k < sn.nv; k++) {
     const x = sn.pos[k * 3], y = sn.pos[k * 3 + 1], z = sn.pos[k * 3 + 2], e = 0.7;
     let ax = smp(x - e, y, z) - smp(x + e, y, z), ay = smp(x, y - e, z) - smp(x, y + e, z), az = smp(x, y, z - e) - smp(x, y, z + e);
-    const l = hypot(ax, ay, az) || 1;
-    f[k * 4] = ox + x * vs; f[k * 4 + 1] = oy + y * vs; f[k * 4 + 2] = oz + z * vs;
-    s[k * 16 + 12] = round(ax / l * 127); s[k * 16 + 13] = round(ay / l * 127); s[k * 16 + 14] = round(az / l * 127); s[k * 16 + 15] = 127;
+    const l = hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
+    const X = lo[0] + x * vs, Y = lo[1] + y * vs, Z = lo[2] + z * vs;
+    f[k * 4] = X; f[k * 4 + 1] = Y; f[k * 4 + 2] = Z;
+    const o = clamp((sdf(X + ax * ao, Y + ay * ao, Z + az * ao) / ao + sdf(X + ax * ao * 3, Y + ay * ao * 3, Z + az * ao * 3) / ao / 3) * 0.5, 0, 1);
+    s[k * 16 + 12] = round(ax * 127); s[k * 16 + 13] = round(ay * 127); s[k * 16 + 14] = round(az * 127); s[k * 16 + 15] = round(o * 127);
   }
   return { vb, ib: new Uint32Array(sn.idx), nv: sn.nv };
+}
+// the hand: a stone forearm rising out of the seabed, 17 m to the fingertips, fingers hooked toward +z
+function meshHand() {
+  const C = [];
+  chain(C, [[0, -3.4, 0.9, 2.0], [0, 0.5, 0.5, 1.7], [0, 3.6, 0.2, 1.45]], 0.85);
+  // palm: four bones fanning from the wrist to the knuckles
+  chain(C, [[-0.5, 3.6, 0.2, 1.2], [-1.95, 7.9, -0.05, 0.9]], 0.62);
+  chain(C, [[-0.15, 3.8, 0.2, 1.2], [-0.62, 8.35, -0.1, 0.92]], 0.62);
+  chain(C, [[0.2, 3.8, 0.2, 1.2], [0.72, 8.15, -0.05, 0.88]], 0.62);
+  chain(C, [[0.5, 3.6, 0.2, 1.1], [1.9, 7.5, 0.1, 0.78]], 0.62);
+  // index, middle, ring, little finger, thumb
+  chain(C, [[-1.95, 7.9, -0.05, 0.68], [-2.5, 10.0, 0.3, 0.60], [-2.8, 11.6, 1.1, 0.52], [-2.8, 12.5, 2.1, 0.38]], 0.9);
+  chain(C, [[-0.62, 8.35, -0.1, 0.72], [-0.78, 10.9, 0.25, 0.62], [-0.85, 12.8, 1.05, 0.54], [-0.8, 13.8, 2.15, 0.40]], 0.9);
+  chain(C, [[0.72, 8.15, -0.05, 0.68], [1.0, 10.5, 0.35, 0.58], [1.2, 12.2, 1.2, 0.50], [1.2, 13.0, 2.25, 0.38]], 0.9);
+  chain(C, [[1.9, 7.5, 0.1, 0.58], [2.6, 9.2, 0.45, 0.50], [3.0, 10.5, 1.15, 0.43], [3.1, 11.2, 2.0, 0.32]], 0.9);
+  chain(C, [[-1.3, 4.6, 0.5, 1.0], [-3.1, 6.0, 1.3, 0.78], [-4.2, 7.6, 2.1, 0.64], [-4.5, 8.9, 2.9, 0.46]], 0.9);
+  return meshSDF(capsules(C, 0.3), [-5.6, -3.6, -2.2], [4.2, 14.8, 3.9], LV > 1 ? 0.14 : 0.1, 0.5);
+}
+// The Drowned, 2.2 m of pale stone facing +z. Standing: head bowed, arms hanging past the knees.
+// Reaching (what it does when it is close and not watched): head back, mouth open, arms out.
+function meshDrowned(reach) {
+  const C = [];
+  for (const s of [-1, 1]) {
+    chain(C, [[s * 0.10, 1.10, 0, 0.095], [s * 0.12, 0.60, 0.035, 0.07], [s * 0.12, 0.09, 0, 0.05], [s * 0.13, 0.035, 0.17, 0.04]]);
+    if (reach) chain(C, [[s * 0.215, 1.70, 0, 0.062], [s * 0.28, 1.56, 0.36, 0.046], [s * 0.21, 1.72, 0.74, 0.033], [s * 0.17, 1.80, 0.95, 0.017]]);
+    else chain(C, [[s * 0.215, 1.70, 0, 0.062], [s * 0.25, 1.22, 0.01, 0.048], [s * 0.25, 0.74, 0.07, 0.038], [s * 0.25, 0.48, 0.09, 0.022]]);
+  }
+  // hips, sunken belly, ribs, shoulders, neck
+  chain(C, [[0, 1.08, 0, 0.15], [0, 1.32, 0, 0.115], [0, 1.60, 0.02, 0.165]], 0.72);
+  chain(C, [[-0.2, 1.71, 0, 0.075], [0.2, 1.71, 0, 0.075]]);
+  const tilt = reach ? -0.3 : 0.45, hy = reach ? 2.03 : 1.985, hz = reach ? 0.0 : 0.125;
+  chain(C, [[0, 1.76, 0.01, 0.052], [0, hy - 0.08, hz * 0.7, 0.05]]);
+  // the head: a long skull, and three holes where the face was
+  const fy = -sin(tilt), fz = cos(tilt);
+  chain(C, [[0, hy - 0.035 * fz, hz + 0.035 * fy, 0.102], [0, hy + 0.05 * fz, hz - 0.05 * fy, 0.098]], 0.94);
+  const body = capsules(C, 0.045);
+  const hole = (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz; return (sqrt(a * a + b * b + c * c) - 1) * min(rx, ry, rz); };
+  const ey = hy + 0.02 * fz + 0.1 * fy, ez = hz - 0.02 * fy + 0.1 * fz, my = hy - 0.058 * fz + 0.1 * fy, mz = hz + 0.058 * fy + 0.1 * fz, mh = reach ? 0.062 : 0.042;
+  const sdf = (x, y, z) => max(body(x, y, z), -hole(abs(x), y, z, 0.043, ey, ez, 0.032, 0.03, 0.05), -hole(x, y, z, 0, my, mz, 0.03, mh, 0.055));
+  return meshSDF(sdf, [-0.4, -0.02, -0.24], [0.4, 2.2, reach ? 1.02 : 0.36], LV > 1 ? 0.02 : 0.014, 0.035);
+}
+// whale fall, belly up: spine along x (skull at +x), ribs arching up into a tunnel, long jaw bones
+function meshRibs() {
+  rseed(230);
+  const m = new Mesh(), sy = (x) => 0.55 + 0.22 * sin(x * 0.4) - max(-x - 6, 0) * 0.06, sz = (x) => 0.6 * sin(x * 0.23 + 1);
+  const sp = []; for (let i = 0; i <= 44; i++) { const x = mix(-13, 7.5, i / 44); sp.push([x, sy(x), sz(x)]); }
+  m.tube(sp, (k) => (0.1 + 0.34 * sstep(0, 16, k)) * (k & 1 ? 1.2 : 0.78), 8, true, () => 0.8);
+  for (let j = 0; j < 13; j++) {
+    const x = -5.6 + j * 0.95, R = 2.1 + 2.5 * pow(sin(PI * (j + 0.5) / 13), 0.8);
+    for (const sd of [-1, 1]) {
+      const top = rnd() < 0.2 ? rr(0.35, 0.6) : rr(0.8, 0.9), n = 12, pts = [];
+      for (let i = 0; i <= n; i++) { const t = i / n, a = (0.06 + t * top) * PI; pts.push([x - 1.1 * t * t + rr(-0.03, 0.03), sy(x) + R * (1 - cos(a)) * 0.95 - 0.2, sz(x) + sd * R * sin(a)]); }
+      m.tube(pts, (k) => 0.2 * (1 - 0.62 * k / n), 7, true, () => 0.8);
+    }
+  }
+  // skull and rostrum
+  const n0 = m.p.length / 3, sk = icosphere(3, (x, y, z) => { const t = sstep(-1, 1, x), w = mix(1.25, 0.28, t * t) * (1 + 0.2 * (fbm(x * 2, y * 2, z * 2, 2) - 0.5)); return [8.2 + x * 2.9 + 1.4 * t, 0.75 + y * w * 0.72 - 0.25 * t, sz(8) + z * w * 1.15]; });
+  for (let i = 0; i < sk.p.length; i += 3) m.v(sk.p[i], sk.p[i + 1], sk.p[i + 2], 0.8);
+  for (const i of sk.i) m.i.push(n0 + i);
+  for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([6.6 + 6.6 * t, 0.3 + 0.5 * sin(PI * t) - 0.2 * t, sz(8) + sd * (1.75 * (1 - t * t) + 0.18)]); } m.tube(pts, (k) => 0.26 * (1 - 0.55 * k / 10), 7, true, () => 0.8); }
+  return m;
+}
+// the obelisk: 8.6 m of black glass, four faces for the marks (drawn in the shader)
+function meshObelisk() {
+  const m = new Mesh(), w = (k) => [1.3, 0.82, 0.03][k];
+  m.sweep([[0, -1.5, 0], [0, 7.7, 0], [0, 8.6, 0]], w, w, () => [1, 0, 0]);
+  return m;
+}
+// the leviathan: 62 m, head at the origin, body along -z (the vertex shader bends it along its path)
+function meshLeviathan() {
+  const m = new Mesh(), NR = 170, NS = 14, rings = [];
+  for (let j = 0; j <= NR; j++) {
+    const u = j / NR, s = 62 * u * (0.45 + 0.55 * u), v = s / 62;
+    // blunt snout, heavy skull, then one long taper to a whip
+    const r = 2.25 * pow(sin(min(v * 11, 1) * PI / 2), 0.55) * pow(1 - v, 0.7) * (1 + 0.22 * exp(-pow((v - 0.06) / 0.045, 2))) + 0.03;
+    const fin = (j % 3 ? 0.25 : 1) * 0.55 * r * sstep(0.05, 0.14, v), ring = [];
+    for (let k = 0; k < NS; k++) { const a = k / NS * TAU; ring.push(m.v(sin(a) * r * 0.8, cos(a) * r * (cos(a) > 0 ? 1 : 0.85) + (k ? 0 : fin), -s)); }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NR; j++) for (let k = 0; k < NS; k++) { const k2 = (k + 1) % NS; m.quad(rings[j][k], rings[j + 1][k], rings[j + 1][k2], rings[j][k2]); }
+  return m;
 }
 // sunken ship (bow at +x): keel with stem and stern posts, curved ribs, hull planking with a breach,
 // raised stern castle with transom, deck remnants, two masts with yards, bowsprit
@@ -522,7 +648,7 @@ function meshShip() {
   m.sweep([[Lh + 1.4, 2.6, 0], [Lh + 8, 5.2, 0.2]], 0.34, 0.34, up);
   return m;
 }
-// manta ray: span along x (half span = 1), nose +z; aux = span coordinate for the flap animation
+// shade (a manta ray's shape): span along x (half span = 1), nose +z; aux = span coordinate for the flap animation
 function meshManta() {
   const m = new Mesh(), NU = 72, M = 22, rings = [];
   for (let j = 0; j <= NU; j++) {
