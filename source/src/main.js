@@ -26,7 +26,7 @@ device.addEventListener('uncapturederror', (e) => console.error('GPU: ' + e.erro
 // out of memory or a GPU timeout: reload a level lower, or on Low say what happened
 device.lost.then((l) => {
   if (l.reason === 'destroyed') return; // the page is closing
-  if (LV < 2) { keep('abyssal', LV + 1); location.reload(); }
+  if (LV < 2) { keep('grave', LV + 1); location.reload(); }
   dead = body.className = 'l e'; $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
 });
 const ctx = canvas.getContext('webgpu'), FMT = navigator.gpu.getPreferredCanvasFormat();
@@ -48,8 +48,8 @@ const tDetail = tex(1024, 1024, 'rgba8unorm', TU.RENDER_ATTACHMENT | TU.TEXTURE_
 const tVol = tex(NX / 2, NY / 2, 'rg8unorm', TU.TEXTURE_BINDING | TU.COPY_DST, { d: NZ / 2 });
 const tMap = tex(512, 512, 'rgba8unorm', TU.TEXTURE_BINDING | TU.COPY_DST);
 
-const UB = new Float32Array(60), UBS = new Float32Array(60);
-const ubo = device.createBuffer({ size: 240, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: 240, usage: BU.UNIFORM | BU.COPY_DST });
+const UB = new Float32Array(72), UBS = new Float32Array(72);
+const ubo = device.createBuffer({ size: 288, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: 288, usage: BU.UNIFORM | BU.COPY_DST });
 const WT = new Float32Array(4), uboW = device.createBuffer({ size: 16, usage: BU.UNIFORM | BU.COPY_DST });
 
 const VF = SS.VERTEX | SS.FRAGMENT;
@@ -94,8 +94,8 @@ const shadowPipe = (m, vsE, buffers, o = {}) => device.createRenderPipeline({ la
   primitive: { topology: o.strip ? 'triangle-strip' : 'triangle-list', cullMode: o.cull || 'none' },
   depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 } });
 
-await say('Compiling shaders…', 0.05, 300);
-const mSolid = mod(W_SOLID), mLeaf = mod(W_LEAF), mAnim = mod(W_ANIM), mSurf = mod(W_SURF), mSpr = mod(W_SPR);
+await say('Putting out the sun…', 0.05, 300);
+const mSolid = mod(W_SOLID), mLeaf = mod(W_LEAF), mAnim = mod(W_ANIM), mLev = mod(W_LEV), mSurf = mod(W_SURF), mSpr = mod(W_SPR);
 const pTerrain = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' });
 const pSolid = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid]);
 const pLeaf = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 9 } });
@@ -104,6 +104,7 @@ const pLeafS = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: 
 const pLeafF = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3 } });
 const pFish = scenePipe(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]);
 const pManta = scenePipe(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]);
+const pLev = scenePipe(mLev, 'vs', 'fs', [vbSolid, ibAnim]);
 const pSurf = scenePipe(mSurf, 'vs', 'fs', [], { strip: true }), pBack = scenePipe(mSurf, 'vsB', 'fsB', [], { strip: true });
 const pBub = scenePipe(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } });
 const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -124,7 +125,7 @@ const pRB = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRB,
 const pRays = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRays, entryPoint: 'vs' }, fragment: { module: mRays, entryPoint: 'fs', targets: [{ format: HDR }] } });
 const pPost = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fs', targets: [{ format: FMT }] } });
 
-// ---------------------------------------------------------------- sun + shadow matrix
+// ---------------------------------------------------------------- moon (the garden's sun, gone cold) + shadow matrix
 const SUN = (() => { const v = [0.27, 1, -0.24], l = hypot(...v); return v.map((c) => c / l); })();
 {
   const L = SUN, lr = [L[1], -L[0], 0], ll = hypot(...lr); lr[0] /= ll; lr[1] /= ll;
@@ -141,10 +142,10 @@ const SUN = (() => { const v = [0.27, 1, -0.24], l = hypot(...v); return v.map((
 }
 
 // ---------------------------------------------------------------- world generation
-await say('Sculpting the seabed…', 0.25, 1200);
+await say('Sinking the garden…', 0.25, 1200);
 // marks a load in progress (quality.js); leaving the page before it ends is not a crash
-keep('abyssalLoad', 1);
-addEventListener('pagehide', () => keep('abyssalLoad', ''));
+keep('graveLoad', 1);
+addEventListener('pagehide', () => keep('graveLoad', ''));
 let D;
 {
   const prims = primBuffer();
@@ -190,7 +191,7 @@ let CG = new Int8Array(64 * 65534);
   }
   CG = CG.slice(0, n * 64);
 }
-await say('Carving canyons…', 0.32, 400);
+await say('Opening the graves…', 0.32, 400);
 const T = buildTerrain(D);
 
 // preset viewpoints (position, look-at), keys 1-6; the world generator dresses the scene around them
@@ -233,8 +234,9 @@ const FLY = new Float32Array([
 const FLYN = FLY.length / 6, FLYT = 60, LUTN = 1024, flyLUT = new Float32Array(LUTN + 1);
 const flyPts = [];
 // per-frame float state lives in one preallocated array, so the frame loop allocates no heap numbers
-const F = new Float64Array(32), P6 = new Float64Array(6);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, FX = 5, FY = 6, FZ = 7, RX = 8, RZ = 9, UX = 10, UY = 11, UZ = 12, VX = 13, VY = 14, VZ = 15, TIME = 16, FLT = 17, LAST = 18, GPU = 19, HUDT = 20, SPL = 21, MX = 22, MY = 23, MZ = 24;
+const F = new Float64Array(48), P6 = new Float64Array(6);
+const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, FX = 5, FY = 6, FZ = 7, RX = 8, RZ = 9, UX = 10, UY = 11, UZ = 12, VX = 13, VY = 14, VZ = 15, TIME = 16, FLT = 17, LAST = 18, GPU = 19, HUDT = 20, SPL = 21, MX = 22, MY = 23, MZ = 24,
+  LDX = 25, LDY = 26, LDZ = 27, LAMP = 28, FEAR = 29, TAKE = 30, FLK = 31, FLN = 32, BEAT = 33, LEVD = 34, PULSE = 35;
 // aim the camera from P6 = position + look-at point
 function aim() {
   const dx = P6[3] - P6[0], dy = P6[4] - P6[1], dz = P6[5] - P6[2];
@@ -266,21 +268,23 @@ function flyAt() {
 for (let t = 0; t <= FLYT; t += 0.1) { F[FLT] = t; flyAt(); flyPts.push([F[CX], F[CY], F[CZ]]); }
 for (const p of POSES) flyPts.push([p[0], -40, p[2]]);
 
-await say('Growing kelp…', 0.73, 2500);
+await say('Letting it rot…', 0.73, 2500);
 const Wd = makeWorld(D, T, flyPts, POSES);
 for (const p of POSES) p[1] += Wd.gy(p[0], p[2]);
 D = Wd.gy = T.smp = null; // with gy goes the generator's working memory (about 200 MB)
 
-await say('Building set pieces…', 0.94, 1200);
-// mesh ids: 0-3 boulders, 4-6 sponges, 7-8 coral, 9 tube sponge, 10 whale fluke, 11 ship, 12 manta, 13 fish,
-// 14-20 rock chunks + pebbles, 21-22 coral LOD, 23-25 far LOD of the large rock chunks
+await say('Waking the Drowned…', 0.94, 1200);
+// mesh ids: 0-3 boulders, 4-6 pods, 7-8 bone coral, 9 tube pods, 10 the hand, 11 wreck, 12 shade, 13 fish,
+// 14-20 rock chunks + pebbles, 21-22 coral LOD, 23-25 far LOD of the large rock chunks, 26 whale fall,
+// 27-28 the Drowned (standing, reaching), 29 leviathan, 30 obelisk
 const meshes = [meshChunk(1, 3), meshChunk(7, 3), meshChunk(13, 3), meshChunk(22, 3),
   meshLathe([[0, 0, 0.5], [0.34, 0, 0.6], [0.5, 0.2, 0.85], [0.6, 0.6, 1], [0.55, 0.95, 1], [0.47, 1.08, 1], [0.38, 1.1, 0.9], [0.3, 1.0, 0.45], [0.26, 0.6, 0.15], [0, 0.35, 0.05]], 18, 0.3, 9),
   meshLathe([[0, 0, 0.5], [0.2, 0, 0.6], [0.26, 0.5, 0.85], [0.4, 1.25, 1], [0.4, 1.42, 1], [0.33, 1.48, 0.9], [0.26, 1.38, 0.4], [0.18, 0.8, 0.12], [0, 0.5, 0.05]], 16, 0.35, 8),
   meshLathe([[0, 0, 0.5], [0.5, 0, 0.7], [0.72, 0.18, 1], [0.74, 0.38, 1], [0.62, 0.5, 0.9], [0.48, 0.42, 0.45], [0.4, 0.2, 0.15], [0, 0.14, 0.06]], 18, 0.25, 10),
   meshCoral(0), meshCoral(1), meshTubes()].map((m) => m.build());
-meshes.push(meshFluke(), meshShip().build(), meshManta().build(), meshFish().build(),
-  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build());
+meshes.push(meshHand(), meshShip().build(), meshManta().build(), meshFish().build(),
+  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build(),
+  meshRibs().build(), meshDrowned(0), meshDrowned(1), meshLeviathan().build(), meshObelisk().build());
 let nV = 0, nI = 0;
 for (const m of meshes) { m.v0 = nV; m.i0 = nI; nV += m.nv; nI += m.ib.length; }
 const allV = new Uint8Array(nV * 16), allI = new Uint32Array(nI);
@@ -295,7 +299,8 @@ const ibBig = buf(new Uint8Array(Wd.big.buf), BU.VERTEX), ibBigF = buf(new Uint8
 const ibFish = buf(Wd.fish, BU.VERTEX), ibManta = buf(Wd.mantas, BU.VERTEX), ibBubbles = buf(Wd.bubbles, BU.VERTEX), ibSnowB = buf(Wd.snow, BU.VERTEX);
 const ibGl = buf(Wd.glints, BU.VERTEX), nGl = Wd.glints.length / 8;
 const nFish = Wd.fish.length / 8, nManta = Wd.mantas.length / 8, nBub = Wd.bubbles.length / 8, nSnow = Wd.snow.length / 4;
-const MANTA = meshes[12], FISH = meshes[13];
+const MANTA = meshes[12], FISH = meshes[13], LEVM = meshes[29];
+const ibLev = buf(Wd.lev, BU.VERTEX);
 Q.writeTexture({ texture: tVol }, Wd.volD, { bytesPerRow: NX, rowsPerImage: NY / 2 }, [NX / 2, NY / 2, NZ / 2]);
 Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
 
@@ -315,8 +320,8 @@ Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
   r.setVertexBuffer(0, vbTerrain); r.setVertexBuffer(1, ibSolids); r.setIndexBuffer(ibTerrain, 'uint32');
   r.drawIndexed(T.ib.length, 1, 0, 0, nSolid);
   r.setPipeline(pSolidSh); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
-  for (let i = 0; i < 12; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
-  // small rocks, sponges and corals (~35M triangles) only on High: too much for a phone's driver
+  for (const g of Wd.solids.ranges) if (g[2]) r.drawIndexed(meshes[g[0]].ib.length, g[2], meshes[g[0]].i0, meshes[g[0]].v0, g[1]);
+  // small rocks, pods and corals (~35M triangles) only on High: too much for a phone's driver
   if (!LV) for (let i = 0; i < NCHUNK; i++) { r.setVertexBuffer(1, ibChunk[i]); r.drawIndexed(meshes[14 + i].ib.length, Wd.chunks[i].n, meshes[14 + i].i0, meshes[14 + i].v0, 0); }
   if (!LV) for (let i = 0; i < 6; i++) if (Wd.props[i].n) { r.setVertexBuffer(1, ibProp[i]); r.drawIndexed(meshes[4 + i].ib.length, Wd.props[i].n, meshes[4 + i].i0, meshes[4 + i].v0, 0); }
   r.setPipeline(pLeafSh); r.setVertexBuffer(0, ibBig); r.draw(6, Wd.big.n);
@@ -388,9 +393,10 @@ if (hasTS) {
 }
 
 // ---------------------------------------------------------------- frame
-let hud = false;
+let hud = false, menu = true; // menu: the start / pause menu is up
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
-const TANH = 0.6, NEAR = 0.1, EXPO = 0.62, RAYS = 0.54;
+// EXPO: exposure, RAYS: strength of the moonbeams, LAMPI: the lamp's power, LCOS: cosine of the edge of its cone
+const TANH = 0.6, NEAR = 0.1, EXPO = 0.62, RAYS = 0.6, LAMPI = 1450, LCOS = 0.74;
 const submitList = [null];
 const rowOrd = new Uint8Array(CELLS);
 // Draws the cells of a cell-sorted buffer that are in view and within [minD, maxD) (scaled by `det`, but not for the
@@ -441,7 +447,15 @@ function render() {
   m[51] = zt * zt * (3 - 2 * zt);
   let ek = (-cy - 8) / 26; ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
   m[56] = EXPO * (0.6 + 0.4 * ek); m[57] = RAYS; m[58] = det;
+  // the lamp: held low on the right, pointing where the view was a moment ago
+  const ll = sqrt(F[LDX] * F[LDX] + F[LDY] * F[LDY] + F[LDZ] * F[LDZ]) || 1;
+  m[60] = cx + rx * 0.3 - ux * 0.25 + fx * 0.15; m[61] = cy - uy * 0.25 + fy * 0.15; m[62] = cz + rz * 0.3 - uz * 0.25 + fz * 0.15; m[63] = F[LAMP] * LAMPI;
+  m[64] = F[LDX] / ll; m[65] = F[LDY] / ll; m[66] = F[LDZ] / ll; m[67] = LCOS;
+  const tk = F[TAKE]; let bo = (tk - 0.3) / 0.5, bi = (tk - 2.1) / 1.2, rd = tk / 0.3;
+  bo = bo < 0 ? 0 : bo > 1 ? 1 : bo; bi = bi < 0 ? 0 : bi > 1 ? 1 : bi; rd = rd > 1 ? 1 : rd;
+  m[68] = F[FEAR]; m[69] = bo * (1 - bi); m[70] = F[PULSE]; m[71] = rd * (1 - bi);
   Q.writeBuffer(ubo, 0, UB);
+  Q.writeBuffer(ibDrowned, 0, dInst);
   WT[0] = F[TIME]; Q.writeBuffer(uboW, 0, WT);
 
   { let cr = floor((cz - OZ) / CELLW) | 0; cr = cr < 0 ? 0 : cr > CELLS - 1 ? CELLS - 1 : cr; let n = 0; rowOrd[n++] = cr; for (let d = 1; d < CELLS; d++) { if (cr - d >= 0) rowOrd[n++] = cr - d; if (cr + d < CELLS) rowOrd[n++] = cr + d; } }
@@ -459,7 +473,9 @@ function render() {
   r.setPipeline(pTerrain); r.setVertexBuffer(0, vbTerrain); r.setVertexBuffer(1, ibSolids); r.setIndexBuffer(ibTerrain, 'uint32');
   drawCells(r, T.start, T.lo, T.hi, 1.5, 1, 0, 0, 240);
   r.setPipeline(pSolid); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
-  for (let i = 0; i < 12; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
+  for (let i = 0; i < SR.length; i += 3) if (SR[i + 2]) r.drawIndexed(meshes[SR[i]].ib.length, SR[i + 2], meshes[SR[i]].i0, meshes[SR[i]].v0, SR[i + 1]);
+  r.setVertexBuffer(1, ibDrowned);
+  for (let i = 0; i < 2; i++) r.drawIndexed(meshes[27 + i].ib.length, ND, meshes[27 + i].i0, meshes[27 + i].v0, i * ND);
   for (let i = 0; i < NCHUNK; i++) {
     const c = Wd.chunks[i], big = i > 2 && i < 6; r.setVertexBuffer(1, ibChunk[i]);
     drawCells(r, c.start, c.lo, c.hi, 3, meshes[14 + i], 0, 0, i > 5 ? 30 : big ? 40 : 96);
@@ -471,6 +487,7 @@ function render() {
     if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 6, 110);
   }
   r.setPipeline(pManta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
+  r.setPipeline(pLev); r.setVertexBuffer(1, ibLev); r.drawIndexed(LEVM.ib.length, 1, LEVM.i0, LEVM.v0, 0);
   r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
   // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
   r.setPipeline(pLeaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
@@ -528,6 +545,93 @@ function collide() {
   }
 }
 
+// ---------------------------------------------------------------- the Drowned
+// Each stands where the generator put it until the diver comes near. Then it follows, but only while it is off screen
+// or the lamp is dark, and what it reaches it takes. DR: x, y, z (feet), yaw now. DHOME: the same at home + wake radius.
+const DHOME = Wd.drowned, ND = DHOME.length / 5, DR = new Float32Array(ND * 4), DA = new Uint8Array(ND), DP = new Uint8Array(ND);
+const dInst = new Float32Array(ND * 24), ibDrowned = device.createBuffer({ size: max(dInst.byteLength, 48), usage: BU.VERTEX | BU.COPY_DST });
+const SR = Wd.solids.ranges.flat(), HM = Wd.hm, LEV = Wd.lev;
+const sleep = (i) => { for (let k = 0; k < 4; k++) DR[i * 4 + k] = DHOME[i * 5 + k]; DA[i] = DP[i] = 0; };
+for (let i = 0; i < ND; i++) {
+  sleep(i);
+  // two instances each, standing and reaching: material, seed and texture scale never change
+  for (let k = 0; k < 2; k++) dInst.set([0, 0, 0, 0, 0, 0, 0, 1, 2, ihash(i, 3, 7), 5, 0], (i + k * ND) * 12);
+}
+// seabed height under (x, z)
+function ground(x, z) {
+  let u = (x + 192) * (255 / 384), v = (z + 192) * (255 / 384); u = u < 0 ? 0 : u > 254.99 ? 254.99 : u; v = v < 0 ? 0 : v > 254.99 ? 254.99 : v;
+  const i = u | 0, j = v | 0, o = i + 256 * j, a = HM[o] + (HM[o + 1] - HM[o]) * (u - i), b = HM[o + 256] + (HM[o + 257] - HM[o + 256]) * (u - i);
+  return a + (b - a) * (v - j);
+}
+function haunt(dt) {
+  // the view as it will be drawn this frame (render() works out the same basis after this)
+  const cx = F[CX], cy = F[CY], cz = F[CZ], cp = cos(F[PIT]), fy = sin(F[PIT]), rx = cos(F[YAW]), rz = sin(F[YAW]), fx = cp * rz, fz = -cp * rx, ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  const dark = F[LAMP] < 0.2, tx = TANH * W / H;
+  let near = 1e9;
+  for (let i = 0; i < ND; i++) {
+    const o = i * 4, sc = 1 + 0.14 * ihash(i, 1, 2); let x = DR[o], y = DR[o + 1], z = DR[o + 2];
+    const dx = cx - x, dy = cy - y - 1.95 * sc, dz = cz - z, dh = sqrt(dx * dx + dz * dz), d = sqrt(dh * dh + dy * dy);
+    // on screen? Its chest, with a margin for the rest of it; past 55 m the water hides it anyway
+    const py = y + 1.2 - cy, dep = -dx * fx + py * fy - dz * fz;
+    const on = dep > 0.2 && d < 55 && abs(dx * rx + dz * rz) < dep * tx + 0.7 && abs(-dx * ux + py * uy - dz * uz) < dep * TANH + 1.4;
+    if (!DA[i] && d < DHOME[i * 5 + 4] && !menu) DA[i] = 1;
+    if (DA[i]) {
+      if (d < near) near = d;
+      if (d < 1.15 && !F[TAKE] && !menu) F[TAKE] = 1e-3;
+      if (!on || dark) {
+        DR[o + 3] = atan2(dx, dz); DP[i] = d < 9 ? 1 : 0;
+        if (dh > 0.9) {
+          // straight at the diver, or around whatever is too steep to climb. Faster in the dark of a flicker.
+          let sp = (on ? 4.5 : 2.3) * dt; if (sp > dh - 0.8) sp = dh - 0.8;
+          const g0 = ground(x, z);
+          for (let k = 0; k < 5; k++) {
+            const a = k ? (k & 1 ? 1 : -1) * (k < 3 ? 0.9 : 1.7) : 0, ca = cos(a), sa = sin(a);
+            const nx = x + (dx * ca - dz * sa) / dh * sp, nz = z + (dz * ca + dx * sa) / dh * sp;
+            if (abs(ground(nx, nz) - g0) < sp * 1.4 + 0.02) { x = nx; z = nz; break; }
+          }
+        }
+        // on the seabed, or rising under a diver who takes height for safety
+        const g1 = ground(x, z) - 0.07, ty = dh < 8 && cy - 1.75 * sc > g1 ? cy - 1.75 * sc : g1, st = ty - y;
+        y += st < -3 * dt ? -3 * dt : st > (ty > g1 ? 0.9 : 8) * dt ? (ty > g1 ? 0.9 : 8) * dt : st; if (y < g1) y = g1;
+        DR[o] = x; DR[o + 1] = y; DR[o + 2] = z;
+      }
+      // far away and not watched: it is back where it stood
+      if (d > 95 && !on) sleep(i);
+    }
+    const hy = DR[o + 3] * 0.5, q1 = sin(hy), q3 = cos(hy);
+    for (let k = 0; k < 2; k++) { const j = (i + k * ND) * 12; dInst[j] = DR[o]; dInst[j + 1] = DR[o + 1]; dInst[j + 2] = DR[o + 2]; dInst[j + 3] = DP[i] === k ? sc : 0; dInst[j + 5] = q1; dInst[j + 7] = q3; }
+  }
+  let ft = (21 - near) / 17; ft = ft < 0 ? 0 : ft > 1 ? 1 : ft; // fear: from 21 m, complete at 4 m
+  F[FEAR] += (ft * ft * (3 - 2 * ft) - F[FEAR]) * (1 - exp(-dt * 1.6));
+}
+haunt(0);
+
+let lampOn = 1;
+// The lamp follows the view a moment late, and cannot be trusted: it drops out, alone or in stutters, more often
+// the nearer the Drowned are and whenever the leviathan passes.
+function lamp(dt) {
+  const t = F[TIME], cp = cos(F[PIT]), k = dt ? 1 - exp(-dt * 10) : 1;
+  F[LDX] += (cp * sin(F[YAW]) - F[LDX]) * k; F[LDY] += (sin(F[PIT]) + 0.02 * sin(t * 0.9) - F[LDY]) * k; F[LDZ] += (-cp * cos(F[YAW]) - F[LDZ]) * k;
+  // where the leviathan's head is (the same path as in W_LEV)
+  const ta = LEV[4] + t * LEV[5], sn = sin(ta), lx = LEV[0] + LEV[3] * sn * cos(ta) - F[CX], ly = LEV[1] - LEV[7] * exp(-sn * sn * 22) - F[CY], lz = LEV[2] + LEV[6] * sn - F[CZ];
+  F[LEVD] = sqrt(lx * lx + ly * ly + lz * lz);
+  if (!menu) {
+    if (F[LEVD] < 34 && F[FLN] > t + 1.6) F[FLN] = t + rr(0.3, 1.6);
+    if (t > F[FLN]) { F[FLK] = t + (rnd() < 0.3 ? rr(0.25, 0.6) : rr(0.05, 0.16)); F[FLN] = F[FLK] + (rnd() < 0.45 ? rr(0.05, 0.25) : rr(7, 30) * (1 - 0.75 * F[FEAR])); }
+  }
+  F[LAMP] = F[TAKE] ? 0 : lampOn * (t < F[FLK] ? 0.02 : 0.93 + 0.07 * sin(t * 37) * sin(t * 5.3));
+  // heartbeat: 54 to 140 a minute; PULSE is its double thump
+  F[BEAT] += dt * (0.9 + 1.45 * F[FEAR]);
+  const b = F[BEAT] - floor(F[BEAT]);
+  F[PULSE] = b < 0.3 ? exp(-b * 9) : exp(-(b - 0.3) * 9) * 0.7;
+  // taken: red, black, and back at the hand with all of them asleep again
+  if (F[TAKE]) {
+    const was = F[TAKE]; F[TAKE] += dt;
+    if (was < 1.5 && F[TAKE] >= 1.5) { for (let i = 0; i < ND; i++) sleep(i); lookAt(...POSES[0]); F[FEAR] = 0; }
+    if (F[TAKE] > 3.3) F[TAKE] = 0;
+  }
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dtr = now - F[LAST]; F[LAST] = now;
@@ -547,7 +651,7 @@ function frame(now) {
       const end = k < 1 ? (det > DETMIN ? mid : PIXMIN) : det < 1 ? mid : top;
       pix *= k; if (k < 1 ? pix < end : pix > end) pix = end;
     } else { det *= sqrt(k); det = det < DETMIN ? DETMIN : det > 1 ? 1 : det; }
-    if (was !== pix + det) keep('abyssal', [LV, pix < top ? pix | 0 : '', det]); // nothing kept at full resolution
+    if (was !== pix + det) keep('grave', [LV, pix < top ? pix | 0 : '', det]); // nothing kept at full resolution
     dynN = dynT = dynG = dynGN = 0; resize();
   }
   F[TIME] += dt;
@@ -563,7 +667,8 @@ function frame(now) {
     const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
     const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
     const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
-    const sp = ks || tN > 1 ? 26 : 7, k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+    // nothing answers the controls while the diver is being taken
+    const sp = F[TAKE] ? 0 : ks || tN > 1 ? 26 : 7, k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
     const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
     let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
     const rad = sqrt(x * x + z * z); if (rad > 150) { x *= 150 / rad; z *= 150 / rad; }
@@ -571,6 +676,7 @@ function frame(now) {
     F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
     collide();
   }
+  lamp(dt); haunt(dt);
   render();
   if (hud) {
     hN++; if (dtr > hMax) hMax = dtr; if (dtr < hMin) hMin = dtr; if (dtr > hPer * 1.5) { hLate++; hTot++; }
@@ -587,6 +693,7 @@ const key = (e, v) => {
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
       else if (e.code === 'KeyM') mute();
+      else if (e.code === 'KeyF') lampOn = 1 - lampOn;
       else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit6') lookAt(...POSES[e.code.charCodeAt(5) - 49]);
     }
@@ -615,7 +722,6 @@ for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.a
 
 // ---------------------------------------------------------------- menu
 // The scene keeps rendering (blurred by CSS) behind the menu. Esc, losing the mouse or the corner button open it.
-let menu = true;
 const bDive = $('d');
 const ui = (m) => {
   if (dead) return;
@@ -625,19 +731,20 @@ const ui = (m) => {
 };
 const go = () => {
   sound(); ui(false); bDive.textContent = 'Resume';
+  if (!F[FLN]) F[FLN] = F[TIME] + 18; // the lamp holds for the first seconds
   // phones: go fullscreen and ask for landscape; where that is refused the CSS rotation still applies
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
   if (!mob) capture();
 };
 bDive.onclick = go; $('o').onclick = () => ui(true);
 // detail buttons: the current level is lit, the others reload the page with theirs
-$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { keep('abyssal', 2 - i); location.reload(); }; });
+$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { keep('grave', 2 - i); location.reload(); }; });
 document.addEventListener('pointerlockchange', () => ui(!document.pointerLockElement));
 
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
-lookAt(...POSES[0]);
-await say('Letting the light in…', 1, 400);
+lookAt(...POSES[0]); lamp(0);
+await say('Lighting your lamp…', 1, 400);
 render(); await Q.onSubmittedWorkDone();
-setTimeout(keep, 15e3, 'abyssalLoad', ''); // the load counts as survived after 15 s of frames
+setTimeout(keep, 15e3, 'graveLoad', ''); // the load counts as survived after 15 s of frames
 ui(true);
 requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
